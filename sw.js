@@ -1,5 +1,5 @@
 /* オフライン用。ファイルを増やしたら FILES と VER を更新すること。 */
-var VER = "v4";
+var VER = "v5";
 var FILES = [
   "./", "./index.html", "./manifest.json", "./icon.svg",
   "./data/ethics.js", "./data/labor.js", "./data/mains.js", "./data/hanrei.js", "./data/cases.js"
