@@ -128,7 +128,16 @@ details[open] summary{margin-bottom:8px}
   <section id="v-law" class="hide"></section>
 
   <!-- 過去問 -->
-  <section id="v-case" class="hide"></section>
+  <section id="v-case" class="hide">
+    <div class="card" style="padding:10px 12px">
+      <div class="seg" id="qseg">
+        <button data-q="main" class="on">第1問（事例）</button>
+        <button data-q="eth">第2問（倫理）</button>
+      </div>
+    </div>
+    <div id="v-main"></div>
+    <div id="v-eth" class="hide"></div>
+  </section>
 
   <!-- 記録 -->
   <section id="v-log" class="hide"></section>
@@ -143,6 +152,7 @@ details[open] summary{margin-bottom:8px}
 
 <script src="data/ethics.js"></script>
 <script src="data/labor.js"></script>
+<script src="data/mains.js"></script>
 <script src="data/cases.js"></script>
 <script>
 "use strict";
@@ -278,6 +288,39 @@ function renderLaw(){
 }
 
 /* ── 過去問 ───────────────────────────── */
+function renderMain(){
+  var M = window.MAINS;
+  if(!M){ $("#v-main").innerHTML = ""; return; }
+  var h = '<div class="card"><div class="muted">' + esc(M.meta.copyright) +
+          '<br><br><b>' + esc(M.meta.answerNote) + '</b></div></div>';
+
+  h += '<details open><summary>■ 第1問の型（全回ほぼ共通）</summary>' +
+       '<div class="muted" style="margin:6px 0 10px">' + esc(M.template.note) + '</div>';
+  M.template.steps.forEach(function(t){
+    h += '<div style="border-left:3px solid var(--accent);padding:2px 0 2px 10px;margin:0 0 12px">' +
+         '<b style="font-size:14px">' + esc(t.no) + '　' + esc(t.title) + '</b>' +
+         '<div class="art" style="margin-top:4px">' + esc(t.what) + '</div>' +
+         '<div class="res ok" style="margin-top:6px"><b>書き方</b><br>' + esc(t.how) + '</div>' +
+         '<div class="res ng"><b>落とし穴</b><br>' + esc(t.trap) + '</div></div>';
+  });
+  h += '</details>';
+
+  M.cases.forEach(function(c){
+    h += '<details><summary>第' + c.exam + '回　' + esc(c.issue) + '</summary>' +
+         '<div class="art">' + esc(c.detail) + '</div>' +
+         '<div style="margin:8px 0">' + c.tags.map(function(t){ return '<span class="tag">' + esc(t) + '</span>'; }).join('') +
+         '<span class="tag w">小問' + c.subs + '</span></div>' +
+         '<details style="margin-top:6px"><summary>答案の骨と論点を見る</summary>' +
+         '<div class="art" style="margin-top:6px">' + esc(c.skeleton) + '</div>' +
+         '<div style="margin-top:10px" class="muted"><b>詰めるところ</b></div>' +
+         c.check.map(function(x){ return '<div class="item">・' + esc(x) + '</div>'; }).join('') +
+         '<div style="margin-top:8px">' + c.arts.map(function(id){
+             return ART[id] ? '<span class="tag g">' + esc(ART[id].title) + '</span>' : ''; }).join('') +
+         '</div></details></details>';
+  });
+  $("#v-main").innerHTML = h;
+}
+
 function renderCase(){
   var m = window.CASES.meta;
   var h = '<div class="card"><div class="muted">' + esc(m.copyright) +
@@ -305,8 +348,8 @@ function renderCase(){
          "</details>";
     h += "</details>";
   });
-  $("#v-case").innerHTML = h;
-  $("#v-case").querySelectorAll("[data-case]").forEach(function(b){
+  $("#v-eth").innerHTML = h;
+  $("#v-eth").querySelectorAll("[data-case]").forEach(function(b){
     b.onclick = function(){
       S.caseAns[b.dataset.case] = (S.caseAns[b.dataset.case] === b.dataset.k) ? "" : b.dataset.k;
       save(); renderCase();
@@ -344,7 +387,7 @@ function renderLog(){
   };
 }
 
-function renderAll(){ renderDrill(); renderLaw(); renderCase(); renderLog(); }
+function renderAll(){ renderDrill(); renderLaw(); renderMain(); renderCase(); renderLog(); }
 
 /* ── 起動 ───────────────────────────── */
 load();
@@ -353,6 +396,15 @@ if(boot()){
     b.onclick = function(){ answer(+b.dataset.ans); };
   });
   $("#dnext").onclick = renderDrill;
+  document.querySelectorAll("#qseg button").forEach(function(b){
+    b.onclick = function(){
+      document.querySelectorAll("#qseg button").forEach(function(x){ x.classList.remove("on"); });
+      b.classList.add("on");
+      $("#v-main").classList.toggle("hide", b.dataset.q !== "main");
+      $("#v-eth").classList.toggle("hide", b.dataset.q !== "eth");
+      window.scrollTo(0, 0);
+    };
+  });
   document.querySelectorAll("#scope button").forEach(function(b){
     b.classList.toggle("on", (S.scope || "all") === b.dataset.s);
     b.onclick = function(){
