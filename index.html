@@ -97,7 +97,8 @@ details[open] summary{margin-bottom:8px}
       <div class="seg" id="scope">
         <button data-s="all" class="on">すべて</button>
         <button data-s="ethics">倫理（第2問）</button>
-        <button data-s="labor">労働法（第1問）</button>
+        <button data-s="labor">労働法</button>
+        <button data-s="hanrei">判例</button>
       </div>
     </div>
     <div class="card" id="drillCard">
@@ -139,6 +140,9 @@ details[open] summary{margin-bottom:8px}
     <div id="v-eth" class="hide"></div>
   </section>
 
+  <!-- 判例 -->
+  <section id="v-hanrei" class="hide"></section>
+
   <!-- 記録 -->
   <section id="v-log" class="hide"></section>
 </main>
@@ -147,12 +151,14 @@ details[open] summary{margin-bottom:8px}
   <button data-v="drill" class="on"><span class="ic">✏️</span>ドリル</button>
   <button data-v="law"><span class="ic">📖</span>条文</button>
   <button data-v="case"><span class="ic">⚖️</span>過去問</button>
+  <button data-v="hanrei"><span class="ic">🏛️</span>判例</button>
   <button data-v="log"><span class="ic">📊</span>記録</button>
 </nav>
 
 <script src="data/ethics.js"></script>
 <script src="data/labor.js"></script>
 <script src="data/mains.js"></script>
+<script src="data/hanrei.js"></script>
 <script src="data/cases.js"></script>
 <script>
 "use strict";
@@ -197,10 +203,13 @@ function needReview(){
 }
 
 /* ── データ ───────────────────────────── */
-var OX = [], ETH = [], LAB = [], ART = {}, CASELIST = [];
+var OX = [], ETH = [], LAB = [], HAN = [], ART = {}, CASELIST = [], HCASE = {};
 function applyScope(){
   var v = S.scope || "all";
-  OX = (v === "ethics") ? ETH.slice() : (v === "labor") ? LAB.slice() : ETH.concat(LAB);
+  OX = (v === "ethics") ? ETH.slice()
+     : (v === "labor")  ? LAB.slice()
+     : (v === "hanrei") ? HAN.slice()
+     : ETH.concat(LAB, HAN);
 }
 function boot(){
   if(!window.ETHICS || !window.CASES){
@@ -211,6 +220,8 @@ function boot(){
   }
   ETH = window.ETHICS.ox.map(function(q){ q.set = "ethics"; return q; });
   LAB = (window.LABOR ? window.LABOR.ox : []).map(function(q){ q.set = "labor"; return q; });
+  HAN = (window.HANREI ? window.HANREI.ox : []).map(function(q){ q.set = "hanrei"; return q; });
+  if(window.HANREI) window.HANREI.cases.forEach(function(c){ HCASE[c.id] = c; });
   window.ETHICS.articles.forEach(function(a){ ART[a.id] = a; });
   if(window.LABOR) window.LABOR.articles.forEach(function(a){ ART[a.id] = a; });
   applyScope();
@@ -229,7 +240,7 @@ function pick(){
 function renderDrill(){
   cur = pick();
   var s = S.srs[cur.id];
-  $("#dmeta").textContent = (ART[cur.art] ? ART[cur.art].title : "") +
+  $("#dmeta").textContent = (HCASE[cur.hanrei] ? HCASE[cur.hanrei].name : (ART[cur.art] ? ART[cur.art].title : "")) +
     (s ? "　（正 " + s.ok + " / 誤 " + s.ng + "）" : "　（初出）");
   $("#dq").textContent = cur.q;
   $("#dchoices").classList.remove("hide");
@@ -243,10 +254,10 @@ function answer(v){
   r.className = "res " + (ok ? "ok" : "ng");
   r.innerHTML = "<b>" + (ok ? "正解" : "不正解") + "</b>　正答は「" +
     (cur.a ? "○ 正しい" : "✕ 誤り") + "」<br>" + esc(cur.exp || "");
-  var a = ART[cur.art];
-  $("#dart").innerHTML = a
-    ? "<summary>" + esc(a.title) + "</summary><div class='art'>" + artBody(a) + "</div>"
-    : "";
+  var a = ART[cur.art], hc = HCASE[cur.hanrei];
+  $("#dart").innerHTML = hc
+    ? "<summary>" + esc(hc.name) + "（" + esc(hc.court) + "）</summary><div class='art'>" + hanBody(hc) + "</div>"
+    : (a ? "<summary>" + esc(a.title) + "</summary><div class='art'>" + artBody(a) + "</div>" : "");
   $("#dchoices").classList.add("hide");
   $("#dafter").classList.remove("hide");
   stats();
@@ -288,6 +299,30 @@ function renderLaw(){
 }
 
 /* ── 過去問 ───────────────────────────── */
+function hanBody(c){
+  return "<div class='kv'><b>事案</b><span>" + esc(c.facts) + "</span></div>" +
+         "<div class='kv'><b>争点</b><span>" + esc(c.issue) + "</span></div>" +
+         "<div class='res ok' style='margin-top:8px'><b>規範</b><br>" + esc(c.norm) + "</div>" +
+         "<div class='muted' style='margin-top:6px'>" + esc(c.point) + "</div>";
+}
+function renderHanrei(){
+  var H = window.HANREI;
+  if(!H){ return; }
+  var h = '<div class="card"><div class="muted">' + esc(H.meta.howto) +
+          '<br><br>' + esc(H.meta.note) + '</div></div>';
+  H.groups.forEach(function(g){
+    var list = H.cases.filter(function(c){ return c.group === g.id; });
+    if(!list.length) return;
+    h += '<div class="card" style="padding:10px 12px"><b style="font-size:14px">' + esc(g.title) +
+         '</b><span class="tag w" style="margin-left:8px">第' + g.exams.join("・") + '回</span></div>';
+    list.forEach(function(c){
+      h += "<details><summary>" + esc(c.name) + "<span class='muted' style='font-weight:400'>　" +
+           esc(c.court) + "</span></summary><div class='art'>" + hanBody(c) + "</div></details>";
+    });
+  });
+  $("#v-hanrei").innerHTML = h;
+}
+
 function renderMain(){
   var M = window.MAINS;
   if(!M){ $("#v-main").innerHTML = ""; return; }
@@ -387,7 +422,7 @@ function renderLog(){
   };
 }
 
-function renderAll(){ renderDrill(); renderLaw(); renderMain(); renderCase(); renderLog(); }
+function renderAll(){ renderDrill(); renderLaw(); renderMain(); renderCase(); renderHanrei(); renderLog(); }
 
 /* ── 起動 ───────────────────────────── */
 load();
@@ -415,11 +450,11 @@ if(boot()){
     };
   });
   function show(v){
-    if(["drill","law","case","log"].indexOf(v) < 0) v = "drill";
+    if(["drill","law","case","hanrei","log"].indexOf(v) < 0) v = "drill";
     document.querySelectorAll("nav button").forEach(function(x){
       x.classList.toggle("on", x.dataset.v === v);
     });
-    ["drill","law","case","log"].forEach(function(k){
+    ["drill","law","case","hanrei","log"].forEach(function(k){
       $("#v-" + k).classList.toggle("hide", k !== v);
     });
     window.scrollTo(0, 0);
