@@ -74,6 +74,10 @@ details[open] summary{margin-bottom:8px}
 .kpi{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 4px;text-align:center;min-width:0}
 .kpi .v{font-size:20px;font-weight:800;font-variant-numeric:tabular-nums}
 .kpi .l{font-size:11px;color:var(--dim2)}
+.seg{display:flex;gap:6px}
+.seg button{flex:1;background:var(--bg);border:1px solid var(--line);color:var(--dim);
+  border-radius:8px;padding:7px 4px;font-size:12px;font-weight:600}
+.seg button.on{background:var(--accent-bg);border-color:#a8c8f7;color:var(--accent)}
 .hide{display:none!important}
 .err{background:var(--warn-bg);border:1px solid #f0dcb0;border-radius:10px;padding:14px;font-size:14px}
 </style>
@@ -89,6 +93,13 @@ details[open] summary{margin-bottom:8px}
 <main>
   <!-- ドリル -->
   <section id="v-drill">
+    <div class="card" style="padding:10px 12px">
+      <div class="seg" id="scope">
+        <button data-s="all" class="on">すべて</button>
+        <button data-s="ethics">倫理（第2問）</button>
+        <button data-s="labor">労働法（第1問）</button>
+      </div>
+    </div>
     <div class="card" id="drillCard">
       <div class="muted" id="dmeta"></div>
       <div class="q" id="dq">読み込み中…</div>
@@ -131,6 +142,7 @@ details[open] summary{margin-bottom:8px}
 </nav>
 
 <script src="data/ethics.js"></script>
+<script src="data/labor.js"></script>
 <script src="data/cases.js"></script>
 <script>
 "use strict";
@@ -175,7 +187,11 @@ function needReview(){
 }
 
 /* ── データ ───────────────────────────── */
-var OX = [], ART = {}, CASELIST = [];
+var OX = [], ETH = [], LAB = [], ART = {}, CASELIST = [];
+function applyScope(){
+  var v = S.scope || "all";
+  OX = (v === "ethics") ? ETH.slice() : (v === "labor") ? LAB.slice() : ETH.concat(LAB);
+}
 function boot(){
   if(!window.ETHICS || !window.CASES){
     $("#v-drill").innerHTML =
@@ -183,8 +199,11 @@ function boot(){
       'data/ethics.js と data/cases.js が同じ場所にあるか確認してください。</div>';
     return false;
   }
-  OX = window.ETHICS.ox.slice();
+  ETH = window.ETHICS.ox.map(function(q){ q.set = "ethics"; return q; });
+  LAB = (window.LABOR ? window.LABOR.ox : []).map(function(q){ q.set = "labor"; return q; });
   window.ETHICS.articles.forEach(function(a){ ART[a.id] = a; });
+  if(window.LABOR) window.LABOR.articles.forEach(function(a){ ART[a.id] = a; });
+  applyScope();
   CASELIST = window.CASES.cases.slice();
   return true;
 }
@@ -246,9 +265,14 @@ function stats(){
 
 /* ── 条文 ───────────────────────────── */
 function renderLaw(){
-  var h = '<div class="card"><div class="muted">' + esc(window.ETHICS.meta.source) + '</div></div>';
-  window.ETHICS.articles.forEach(function(a){
-    h += "<details><summary>" + esc(a.title) + "</summary><div class='art'>" + artBody(a) + "</div></details>";
+  var h = "";
+  [window.ETHICS, window.LABOR].forEach(function(D){
+    if(!D) return;
+    h += '<div class="card" style="padding:12px"><b style="font-size:14px">' + esc(D.meta.title) +
+         '</b><div class="muted" style="margin-top:4px">' + esc(D.meta.source) + '</div></div>';
+    D.articles.forEach(function(a){
+      h += "<details><summary>" + esc(a.title) + "</summary><div class='art'>" + artBody(a) + "</div></details>";
+    });
   });
   $("#v-law").innerHTML = h;
 }
@@ -329,6 +353,15 @@ if(boot()){
     b.onclick = function(){ answer(+b.dataset.ans); };
   });
   $("#dnext").onclick = renderDrill;
+  document.querySelectorAll("#scope button").forEach(function(b){
+    b.classList.toggle("on", (S.scope || "all") === b.dataset.s);
+    b.onclick = function(){
+      S.scope = b.dataset.s; save();
+      document.querySelectorAll("#scope button").forEach(function(x){ x.classList.remove("on"); });
+      b.classList.add("on");
+      applyScope(); renderDrill();
+    };
+  });
   function show(v){
     if(["drill","law","case","log"].indexOf(v) < 0) v = "drill";
     document.querySelectorAll("nav button").forEach(function(x){

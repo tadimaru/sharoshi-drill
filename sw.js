@@ -1,8 +1,8 @@
 /* オフライン用。ファイルを増やしたら FILES と VER を更新すること。 */
-var VER = "v1";
+var VER = "v2";
 var FILES = [
   "./", "./index.html", "./manifest.json", "./icon.svg",
-  "./data/ethics.js", "./data/cases.js"
+  "./data/ethics.js", "./data/labor.js", "./data/cases.js"
 ];
 self.addEventListener("install", function(e){
   e.waitUntil(caches.open(VER).then(function(c){ return c.addAll(FILES); }).then(function(){
